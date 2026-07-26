@@ -42,12 +42,24 @@ export async function validateStripeKey(
 
 export const NOTABLE_EVENT_TYPES = [
   "charge.succeeded",
+  "charge.captured",
   "charge.refunded",
   "customer.created",
   "customer.subscription.created",
   "customer.subscription.deleted",
   "invoice.payment_failed",
 ] as const;
+
+/** Ereignistyp → Benachrichtigungs-Schalter (für nachgelagerte Pushes aus der DB). */
+export const TYPE_TO_NOTIFY: Record<string, NotifyKey> = {
+  "charge.succeeded": "payment",
+  "charge.captured": "payment",
+  "charge.refunded": "refund",
+  "customer.created": "new_customer",
+  "customer.subscription.created": "new_subscription",
+  "customer.subscription.deleted": "canceled_subscription",
+  "invoice.payment_failed": "failed_payment",
+};
 
 export interface DescribedEvent {
   notifyKey: NotifyKey;
@@ -81,8 +93,11 @@ function customerLabel(obj: {
 /** Baut deutsche Beschreibung + Betrag für ein Stripe-Event. null = uninteressant. */
 export function describeEvent(ev: Stripe.Event): DescribedEvent | null {
   switch (ev.type) {
-    case "charge.succeeded": {
+    case "charge.succeeded":
+    case "charge.captured": {
       const c = ev.data.object as Stripe.Charge;
+      // Auth-only-Charges (separate capture) zählen erst beim charge.captured-Event
+      if (ev.type === "charge.succeeded" && c.captured === false) return null;
       const who = customerLabel(c);
       return {
         notifyKey: "payment",
@@ -95,14 +110,21 @@ export function describeEvent(ev: Stripe.Event): DescribedEvent | null {
     }
     case "charge.refunded": {
       const c = ev.data.object as Stripe.Charge;
+      // Betrag DIESER Rückerstattung, nicht der kumulative amount_refunded
+      const prev = (ev.data.previous_attributes as { amount_refunded?: number } | undefined)
+        ?.amount_refunded;
+      const delta =
+        typeof prev === "number" && prev < c.amount_refunded
+          ? c.amount_refunded - prev
+          : c.amount_refunded;
       return {
         notifyKey: "refund",
         emoji: "↩️",
         title: "Rückerstattung",
-        detail: [formatMoney(c.amount_refunded, c.currency), customerLabel(c)]
+        detail: [formatMoney(delta, c.currency), customerLabel(c)]
           .filter(Boolean)
           .join(" · "),
-        amount: c.amount_refunded,
+        amount: delta,
         currency: c.currency,
       };
     }
@@ -234,7 +256,7 @@ export async function computeMetrics(stripe: Stripe): Promise<ProjectMetrics> {
         truncated.push("revenue");
         break;
       }
-      if (!charge.paid || charge.status !== "succeeded") continue;
+      if (!charge.paid || charge.status !== "succeeded" || !charge.captured) continue;
       const net = charge.amount - (charge.amount_refunded ?? 0);
       if (net <= 0) continue;
       const day = berlinDayString(charge.created);
@@ -261,7 +283,18 @@ export async function computeMetrics(stripe: Stripe): Promise<ProjectMetrics> {
       activeSubscriptions++;
       for (const item of sub.items.data) {
         const price = item.price;
-        if (price?.unit_amount == null || !price.recurring) continue;
+        // Metered/usage-basierte und tiered Preise (unit_amount null) sind nicht
+        // vorhersagbar — auslassen und den MRR als unvollständig markieren.
+        if (
+          price?.unit_amount == null ||
+          !price.recurring ||
+          price.recurring.usage_type === "metered"
+        ) {
+          if (price?.recurring && !truncated.includes("mrr_estimate")) {
+            truncated.push("mrr_estimate");
+          }
+          continue;
+        }
         const monthly =
           price.unit_amount *
           (item.quantity ?? 1) *

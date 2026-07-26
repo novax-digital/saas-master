@@ -12,6 +12,15 @@ export async function POST(req: NextRequest) {
   const token = typeof body?.token === "string" ? body.token.trim() : "";
   const userKey = typeof body?.user === "string" ? body.user.trim() : "";
 
+  // Halbe Zugangsdaten nicht stillschweigend mit gespeicherten Werten auffüllen —
+  // das ergäbe ein falsch-positives Testergebnis.
+  if ((token || userKey) && !(token && userKey)) {
+    return NextResponse.json(
+      { ok: false, error: "Bitte API-Token und User Key gemeinsam angeben" },
+      { status: 400 }
+    );
+  }
+
   const result = await sendPush(
     {
       title: "SaaS Master",

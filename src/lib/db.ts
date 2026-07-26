@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { berlinDayString } from "./format";
 
 declare global {
   // eslint-disable-next-line no-var
@@ -14,6 +15,8 @@ function createSql(): postgres.Sql {
   return postgres(url, {
     // Supabase Transaction-Pooler (Port 6543) unterstützt keine Prepared Statements
     prepare: false,
+    // "require" = TLS ohne Zertifikatsprüfung. Supabase signiert mit eigener CA,
+    // strikte Verifikation schlägt daher ohne CA-Bundle fehl (geprüft).
     max: 5,
     idle_timeout: 20,
     connect_timeout: 15,
@@ -54,7 +57,8 @@ CREATE TABLE IF NOT EXISTS events (
   title TEXT NOT NULL,
   detail TEXT,
   amount INTEGER,
-  currency TEXT
+  currency TEXT,
+  notified INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS idx_events_project_created ON events(project_id, created DESC);
 CREATE INDEX IF NOT EXISTS idx_events_created ON events(created DESC);
@@ -78,6 +82,7 @@ CREATE TABLE IF NOT EXISTS push_log (
   error TEXT
 );
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS sync_lock_until INTEGER;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS notified INTEGER NOT NULL DEFAULT 1;
 `;
 
 function ensureSchema(): Promise<void> {
@@ -244,9 +249,13 @@ export async function listDailyRevenue(
   days: number
 ): Promise<DailyRevenueRow[]> {
   const sql = await db();
+  // Cutoff nach Kalendertagen, nicht Zeilen — sonst verdrängen Mehrwährungs-Tage
+  // ältere Tage aus dem Chart-Fenster.
+  const cutoff = berlinDayString(now() - (days - 1) * 86400);
   return await sql<DailyRevenueRow[]>`
-    SELECT * FROM daily_revenue WHERE project_id = ${projectId}
-    ORDER BY day DESC LIMIT ${days}`;
+    SELECT * FROM daily_revenue
+    WHERE project_id = ${projectId} AND day >= ${cutoff}
+    ORDER BY day DESC`;
 }
 
 export async function listPushLog(limit: number): Promise<PushLogRow[]> {

@@ -6,21 +6,27 @@ import { useState } from "react";
 export default function LogoutButton() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function logout() {
     setBusy(true);
+    setFailed(false);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // Auch bei Netzwerkfehlern zur Login-Seite wechseln
-    } finally {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) throw new Error();
       router.push("/login");
+      router.refresh();
+    } catch {
+      // Cookie besteht noch — /login würde direkt zurückleiten. Fehler zeigen
+      // statt kommentarlos auf dem Dashboard zu landen.
+      setFailed(true);
+      setBusy(false);
     }
   }
 
   return (
     <button type="button" className="btn btn-ghost" onClick={logout} disabled={busy}>
-      Abmelden
+      {failed ? "Fehler — erneut versuchen" : "Abmelden"}
     </button>
   );
 }

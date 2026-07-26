@@ -3,6 +3,11 @@ const ZERO_DECIMAL = new Set([
   "pyg", "rwf", "ugx", "vnd", "vuv", "xaf", "xof", "xpf",
 ]);
 
+/** Teiler von Stripe-Minor-Units zur Hauptwährung (100, bei JPY & Co. 1). */
+export function currencyMinorFactor(currency: string | null | undefined): number {
+  return ZERO_DECIMAL.has((currency ?? "eur").toLowerCase()) ? 1 : 100;
+}
+
 export const TZ = "Europe/Berlin";
 
 /** Stripe-Minor-Units (Cent) → "29,00 €". Kennt Null-Dezimal-Währungen (JPY …). */
@@ -90,12 +95,18 @@ export function berlinStartOfMonth(unixSec: number): number {
   return berlinMidnightUnix(y, m, 1);
 }
 
-/** Die letzten n Kalendertage (Europe/Berlin) als YYYY-MM-DD, aufsteigend, heute inklusive. */
+/**
+ * Die letzten n Kalendertage (Europe/Berlin) als YYYY-MM-DD, aufsteigend, heute
+ * inklusive. Reine Kalender-Arithmetik — 86400-Sekunden-Schritte würden an
+ * DST-Umstellungstagen Tage doppeln/überspringen.
+ */
 export function lastNDays(n: number): string[] {
-  const nowSec = Math.floor(Date.now() / 1000);
+  const [y, m, d] = berlinDayString(Math.floor(Date.now() / 1000))
+    .split("-")
+    .map(Number);
   const days: string[] = [];
   for (let i = n - 1; i >= 0; i--) {
-    days.push(berlinDayString(nowSec - i * 86400));
+    days.push(new Date(Date.UTC(y, m - 1, d - i)).toISOString().slice(0, 10));
   }
   return days;
 }

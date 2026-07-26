@@ -15,7 +15,18 @@ export async function POST(req: Request) {
   } catch {
     // ungültiges JSON -> Validierung unten schlägt fehl
   }
-  const { email, password } = (body ?? {}) as { email?: unknown; password?: unknown };
+  const { email, password, setupToken } = (body ?? {}) as {
+    email?: unknown;
+    password?: unknown;
+    setupToken?: unknown;
+  };
+
+  // Schützt das Zeitfenster zwischen Deploy und Ersteinrichtung: Ist SETUP_TOKEN
+  // gesetzt, kann sich niemand ohne diesen Wert als Erster zum Admin machen.
+  const requiredToken = process.env.SETUP_TOKEN;
+  if (requiredToken && setupToken !== requiredToken) {
+    return NextResponse.json({ error: "Ungültiger Setup-Token" }, { status: 403 });
+  }
 
   if (typeof email !== "string" || !EMAIL_RE.test(email.trim())) {
     return NextResponse.json(

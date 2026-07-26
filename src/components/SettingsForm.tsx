@@ -35,6 +35,10 @@ export default function SettingsForm({ initial, notifyLabels }: Props) {
   const [saveMsg, setSaveMsg] = useState<StatusMsg | null>(null);
 
   async function sendTest() {
+    if (!token.trim() || !userKey.trim()) {
+      setTestMsg({ ok: false, text: "Bitte API-Token und User Key eingeben." });
+      return;
+    }
     setTesting(true);
     setTestMsg(null);
     try {
@@ -61,6 +65,15 @@ export default function SettingsForm({ initial, notifyLabels }: Props) {
 
   async function save(e: FormEvent) {
     e.preventDefault();
+    const ev = parseInt(eventPoll, 10);
+    const mv = parseInt(metricsPoll, 10);
+    if (!Number.isFinite(ev) || ev < 30 || !Number.isFinite(mv) || mv < 60) {
+      setSaveMsg({
+        ok: false,
+        text: "Bitte gültige Intervalle angeben (min. 30 bzw. 60 Sekunden).",
+      });
+      return;
+    }
     setSaving(true);
     setSaveMsg(null);
     try {
@@ -76,6 +89,16 @@ export default function SettingsForm({ initial, notifyLabels }: Props) {
         }),
       });
       if (res.ok) {
+        // Serverseitig geklemmte Werte zurückspiegeln, damit die Anzeige
+        // nicht vom gespeicherten Zustand abweicht.
+        const saved = (await res.json().catch(() => null)) as SettingsFormValues | null;
+        if (saved) {
+          setToken(saved.pushoverToken);
+          setUserKey(saved.pushoverUser);
+          setEventPoll(String(saved.eventPollSeconds));
+          setMetricsPoll(String(saved.metricsPollSeconds));
+          setNotify({ ...saved.notify });
+        }
         setSaveMsg({ ok: true, text: "Gespeichert." });
         router.refresh();
       } else {

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { requireUser } from "@/lib/auth";
 import { listProjects, listEvents } from "@/lib/db";
 import { parseMetrics } from "@/lib/stripe";
 import { formatMoney } from "@/lib/format";
@@ -9,6 +10,7 @@ import EventFeed, { type EventFeedRow } from "@/components/EventFeed";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
+  await requireUser(); // Gürtel + Hosenträger zusätzlich zum (app)-Layout
   const projects = await listProjects();
 
   if (projects.length === 0) {

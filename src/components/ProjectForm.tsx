@@ -56,13 +56,15 @@ export default function ProjectForm({ projectId, initialName }: Props) {
       const data = (await res.json().catch(() => null)) as ApiResponse | null;
       if (!res.ok || !data?.ok) {
         setError(data?.error ?? `Unbekannter Fehler (HTTP ${res.status})`);
+        setPending(false);
         return;
       }
+      // pending bleibt true bis zur Navigation — sonst erzeugt ein Doppelklick
+      // im Erfolgsfall ein zweites Projekt.
       router.push(`/projects/${isEdit ? projectId : data.id}`);
       router.refresh();
     } catch {
       setError("Netzwerkfehler — bitte erneut versuchen.");
-    } finally {
       setPending(false);
     }
   }
@@ -77,13 +79,13 @@ export default function ProjectForm({ projectId, initialName }: Props) {
       const data = (await res.json().catch(() => null)) as ApiResponse | null;
       if (!res.ok || !data?.ok) {
         setError(data?.error ?? `Unbekannter Fehler (HTTP ${res.status})`);
+        setDeleting(false);
         return;
       }
       router.push("/");
       router.refresh();
     } catch {
       setError("Netzwerkfehler — bitte erneut versuchen.");
-    } finally {
       setDeleting(false);
     }
   }

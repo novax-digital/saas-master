@@ -15,7 +15,7 @@ export default async function SetupPage() {
           Lege den einmaligen Admin-Account für dieses Dashboard an.
         </p>
         <div className="mt-6">
-          <SetupForm />
+          <SetupForm requireToken={!!process.env.SETUP_TOKEN} />
         </div>
       </div>
     </main>

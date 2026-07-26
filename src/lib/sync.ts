@@ -7,20 +7,27 @@ import {
 } from "./db";
 import { getSettings } from "./settings";
 import { sendPush } from "./pushover";
+import { berlinDayString } from "./format";
 import {
   stripeClientForProject,
   NOTABLE_EVENT_TYPES,
+  TYPE_TO_NOTIFY,
   describeEvent,
   computeMetrics,
-  type DescribedEvent,
 } from "./stripe";
-import type Stripe from "stripe";
 
 /** Überlappung beim Event-Polling — Dedupe läuft über die Event-ID (PK). */
 const EVENT_OVERLAP_SEC = 60;
-const MAX_EVENTS_PER_SYNC = 1000;
+/**
+ * Reines Sicherheitsnetz gegen pathologische Konten. Das Fenster wird komplett
+ * ausgelesen (Auto-Pagination); nur bei Erreichen dieses Limits wird gekappt —
+ * dann mit explizitem Hinweis in last_error statt stillem Datenverlust.
+ */
+const MAX_EVENTS_PER_SYNC = 10_000;
 /** Ab so vielen Ereignissen auf einmal gibt es eine Sammel-Push statt Einzel-Pushes. */
 const PUSH_BATCH_THRESHOLD = 8;
+/** Unbenachrichtigte Events älter als das gelten als verjährt (kein Push-Nachschlag). */
+const NOTIFY_MAX_AGE_SEC = 24 * 3600;
 
 export interface SyncOutcome {
   projectId: number;
@@ -58,7 +65,12 @@ async function releaseSyncLease(projectId: number): Promise<void> {
   await sql`UPDATE projects SET sync_lock_until = NULL WHERE id = ${projectId}`;
 }
 
-/** Pollt neue Stripe-Events, speichert sie und verschickt Pushover-Nachrichten. */
+/**
+ * Pollt neue Stripe-Events und speichert sie. Benachrichtigungen laufen als
+ * Outbox: Events werden mit notified=0 gespeichert und erst nach erfolgreichem
+ * Push auf 1 gesetzt — stirbt der Prozess dazwischen, holt der nächste Lauf
+ * den Push nach (at-least-once statt still verloren).
+ */
 export async function syncProjectEvents(project: ProjectSecretRow): Promise<number> {
   const sql = await db();
   const settings = await getSettings();
@@ -69,54 +81,87 @@ export async function syncProjectEvents(project: ProjectSecretRow): Promise<numb
     ? { gte: now() - 7 * 86400 } // Erstimport: Feed der letzten 7 Tage, ohne Pushes
     : { gte: Math.max(0, (project.last_event_created as number) - EVENT_OVERLAP_SEC) };
 
-  const fresh: { ev: Stripe.Event; desc: DescribedEvent }[] = [];
+  let inserted = 0;
   let maxCreated = project.last_event_created ?? 0;
   let count = 0;
+  let capped = false;
   for await (const ev of stripe.events.list({
     limit: 100,
     types: [...NOTABLE_EVENT_TYPES],
     created: createdFilter,
   })) {
-    if (++count > MAX_EVENTS_PER_SYNC) break;
+    if (++count > MAX_EVENTS_PER_SYNC) {
+      capped = true;
+      break;
+    }
     if (ev.created > maxCreated) maxCreated = ev.created;
     const desc = describeEvent(ev);
     if (!desc) continue;
     const res = await sql`
-      INSERT INTO events (id, project_id, type, created, title, detail, amount, currency)
+      INSERT INTO events (id, project_id, type, created, title, detail, amount, currency, notified)
       VALUES (${ev.id}, ${project.id}, ${ev.type}, ${ev.created},
               ${`${desc.emoji} ${desc.title}`}, ${desc.detail || null},
-              ${desc.amount}, ${desc.currency})
+              ${desc.amount}, ${desc.currency}, ${isFirstSync ? 1 : 0})
       ON CONFLICT (id) DO NOTHING`;
-    if (res.count === 1) fresh.push({ ev, desc });
+    inserted += res.count;
   }
 
-  if (!isFirstSync && fresh.length > 0) {
-    const toNotify = fresh.filter((f) => settings.notify[f.desc.notifyKey]);
-    if (toNotify.length > PUSH_BATCH_THRESHOLD) {
-      await sendPush({
-        title: `📊 ${project.name}`,
-        message: `${toNotify.length} neue Stripe-Ereignisse seit dem letzten Abgleich.`,
-      });
-    } else {
-      toNotify.sort((a, b) => a.ev.created - b.ev.created);
-      for (const f of toNotify) {
-        await sendPush({
-          title: `${f.desc.emoji} ${f.desc.title} – ${project.name}`,
-          message: f.desc.detail || f.desc.title,
-          priority: f.desc.notifyKey === "failed_payment" ? 1 : 0,
-        });
-      }
-    }
-  }
-
+  // Cursor fortschreiben. Bei Kappung explizit warnen — Events sind dann
+  // nachweislich übersprungen worden (nur bei >10k Events pro Fenster möglich).
   await sql`
     UPDATE projects
     SET last_event_created = ${maxCreated > 0 ? maxCreated : now()},
         last_event_sync_at = ${now()},
-        last_error = NULL
+        last_error = ${
+          capped
+            ? `Event-Import gekappt (> ${MAX_EVENTS_PER_SYNC} Ereignisse) — ältere Ereignisse dieses Zeitraums fehlen im Feed`
+            : null
+        }
     WHERE id = ${project.id}`;
+  if (capped) {
+    console.error(`[sync] ${project.name}: Event-Fenster gekappt (> ${MAX_EVENTS_PER_SYNC})`);
+  }
 
-  return fresh.length;
+  // ---- Push-Outbox abarbeiten (neue + liegengebliebene Events) ----
+  await sql`
+    UPDATE events SET notified = 1
+    WHERE project_id = ${project.id} AND notified = 0
+      AND created <= ${now() - NOTIFY_MAX_AGE_SEC}`;
+  const pending = await sql<
+    { id: string; type: string; created: number; title: string; detail: string | null }[]
+  >`
+    SELECT id, type, created, title, detail FROM events
+    WHERE project_id = ${project.id} AND notified = 0
+    ORDER BY created ASC LIMIT 100`;
+
+  const markDone = (ids: string[]) =>
+    ids.length === 0
+      ? Promise.resolve()
+      : sql`UPDATE events SET notified = 1 WHERE id IN ${sql(ids)}`.then(() => undefined);
+
+  const muted = pending.filter((p) => !settings.notify[TYPE_TO_NOTIFY[p.type] ?? "payment"]);
+  await markDone(muted.map((m) => m.id));
+  const toNotify = pending.filter((p) => settings.notify[TYPE_TO_NOTIFY[p.type] ?? "payment"]);
+
+  if (toNotify.length > PUSH_BATCH_THRESHOLD) {
+    const res = await sendPush({
+      title: `📊 ${project.name}`,
+      message: `${toNotify.length} neue Stripe-Ereignisse seit dem letzten Abgleich.`,
+    });
+    if (res.ok || res.skipped) await markDone(toNotify.map((t) => t.id));
+  } else {
+    for (const p of toNotify) {
+      const res = await sendPush({
+        title: `${p.title} – ${project.name}`,
+        message: p.detail || p.title,
+        priority: TYPE_TO_NOTIFY[p.type] === "failed_payment" ? 1 : 0,
+      });
+      // skipped = Pushover nicht konfiguriert -> nicht endlos wiederholen
+      if (res.ok || res.skipped) await markDone([p.id]);
+    }
+  }
+
+  return inserted;
 }
 
 /** Berechnet Kennzahlen neu und persistiert sie (inkl. Tagesumsätzen für Charts). */
@@ -124,7 +169,13 @@ export async function syncProjectMetrics(project: ProjectSecretRow): Promise<voi
   const stripe = stripeClientForProject(project);
   const metrics = await computeMetrics(stripe);
   const sql = await db();
+  const windowStartDay = berlinDayString(now() - 31 * 86400);
   await sql.begin(async (tx) => {
+    // Fenster ersetzen statt nur upserten — sonst bleibt nach einem Voll-Refund
+    // der alte Tageswert als Phantom-Umsatz stehen.
+    await tx`
+      DELETE FROM daily_revenue
+      WHERE project_id = ${project.id} AND day >= ${windowStartDay}`;
     for (const [day, byCur] of Object.entries(metrics.dailyRevenue)) {
       for (const [cur, amount] of Object.entries(byCur)) {
         await tx`
@@ -144,10 +195,12 @@ export async function syncProjectMetrics(project: ProjectSecretRow): Promise<voi
 
 async function recordError(projectId: number, e: unknown): Promise<string> {
   const msg = sanitizeStripeError(e instanceof Error ? e.message : String(e));
-  // last_event_sync_at mitschreiben, damit ein kaputtes Projekt nicht bei jedem Tick hämmert
+  // Beide Sync-Zeitstempel mitschreiben, damit ein kaputtes Projekt weder den
+  // Event- noch den Kennzahlen-Sync bei jedem Tick erneut hämmert.
   const sql = await db();
   await sql`
-    UPDATE projects SET last_error = ${msg}, last_event_sync_at = ${now()}
+    UPDATE projects
+    SET last_error = ${msg}, last_event_sync_at = ${now()}, metrics_synced_at = ${now()}
     WHERE id = ${projectId}`;
   return msg;
 }

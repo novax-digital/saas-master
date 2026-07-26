@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { requireUser } from "@/lib/auth";
 import { getProject, listEvents, listDailyRevenue } from "@/lib/db";
 import { parseMetrics } from "@/lib/stripe";
 import { formatMoney, formatRelative, lastNDays } from "@/lib/format";
@@ -15,6 +16,7 @@ export default async function ProjectDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireUser(); // Gürtel + Hosenträger zusätzlich zum (app)-Layout
   const { id } = await params;
   const projectId = Number(id);
   if (!Number.isInteger(projectId)) notFound();

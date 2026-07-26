@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatMoney, formatDayShort } from "@/lib/format";
+import { formatMoney, formatDayShort, currencyMinorFactor } from "@/lib/format";
 
 export interface RevenuePoint {
   /** YYYY-MM-DD */
@@ -29,17 +29,18 @@ function niceCeil(v: number): number {
   return 10 * base;
 }
 
-function compactNumber(minor: number): string {
+function compactNumber(minor: number, factor: number): string {
   return new Intl.NumberFormat("de-DE", {
     notation: "compact",
     maximumFractionDigits: 1,
-  }).format(minor / 100);
+  }).format(minor / factor);
 }
 
 /** 30-Tage-Umsatz als Säulenchart: eine Serie, Hover-Tooltip, Tabellenansicht. */
 export default function RevenueChart({ data, currency }: Props) {
   const [hover, setHover] = useState<number | null>(null);
 
+  const minorFactor = currencyMinorFactor(currency);
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
   const n = Math.max(data.length, 1);
@@ -110,7 +111,7 @@ export default function RevenueChart({ data, currency }: Props) {
               fill="var(--color-muted)"
               style={{ fontVariantNumeric: "tabular-nums" }}
             >
-              {compactNumber(t)}
+              {compactNumber(t, minorFactor)}
             </text>
           </g>
         ))}
