@@ -63,7 +63,7 @@ export default async function SettingsPage() {
           <p className="mt-3 text-sm text-muted">Noch keine Push-Nachrichten versendet.</p>
         ) : (
           <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full min-w-[480px] text-sm">
               <thead>
                 <tr className="text-left text-muted">
                   <th className="py-1.5 pr-4 font-medium">Zeit</th>

@@ -31,10 +31,13 @@ export default function ProjectCard({
   activeSubscriptions,
 }: ProjectCardProps) {
   return (
-    <Link href={`/projects/${id}`} className="card block transition hover:border-white/20">
+    <Link
+      href={`/projects/${id}`}
+      className="card block transition hover:border-white/20 active:border-white/20"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <ProjectIcon icon={icon} name={name} size={28} />
-        <span className="font-medium text-ink">{name}</span>
+        <span className="max-w-full truncate font-medium text-ink">{name}</span>
         {accountLabel && <span className="text-xs text-muted">{accountLabel}</span>}
         {livemode === 0 && (
           <span className="rounded-full border border-warning/40 px-2 py-0.5 text-xs text-warning">

@@ -9,27 +9,31 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b border-border-soft bg-surface">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-6">
-          <Link href="/" className="font-semibold text-ink">
+        {/* Mobil zweizeilig (Wortmarke + Buttons / Nav), ab sm einzeilig */}
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 px-4 py-2 sm:h-14 sm:flex-nowrap sm:gap-x-6 sm:px-6 sm:py-0">
+          <Link href="/" className="shrink-0 whitespace-nowrap font-semibold text-ink">
             SaaS Master
           </Link>
-          <nav className="flex items-center gap-4 text-sm">
-            <Link href="/" className="text-ink-2 hover:text-ink">
+          <nav className="order-last flex w-full items-center gap-5 text-sm sm:order-none sm:w-auto sm:gap-4">
+            <Link href="/" className="whitespace-nowrap py-2.5 text-ink-2 hover:text-ink sm:py-0">
               Dashboard
             </Link>
-            <Link href="/settings" className="text-ink-2 hover:text-ink">
+            <Link
+              href="/settings"
+              className="whitespace-nowrap py-2.5 text-ink-2 hover:text-ink sm:py-0"
+            >
               Einstellungen
             </Link>
           </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <Link href="/projects/new" className="btn btn-primary">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <Link href="/projects/new" className="btn btn-primary whitespace-nowrap px-3 sm:px-4">
               + Projekt
             </Link>
             <LogoutButton />
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-6 py-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
       <AutoRefresh />
     </div>
   );

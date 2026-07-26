@@ -83,10 +83,10 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-8">
       <section>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <div className="card">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+          <div className="card col-span-2 min-w-0 md:col-span-1">
             <p className="text-xs text-muted">Gesamt-MRR</p>
-            <p className="mt-1 text-4xl font-semibold text-ink">
+            <p className="mt-1 text-3xl font-semibold text-ink sm:text-4xl">
               ≈ {formatMoney(totalMrr, dominantCurrency)}
             </p>
           </div>
@@ -102,7 +102,7 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <section className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
         {withMetrics.map(({ project, metrics }) => (
           <ProjectCard
             key={project.id}

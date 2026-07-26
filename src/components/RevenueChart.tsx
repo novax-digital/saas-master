@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { formatMoney, formatDayShort, currencyMinorFactor } from "@/lib/format";
 
 export interface RevenuePoint {
@@ -15,7 +15,6 @@ interface Props {
   currency: string;
 }
 
-const W = 640;
 const H = 200;
 const PAD = { top: 14, right: 8, bottom: 22, left: 46 };
 
@@ -36,12 +35,29 @@ function compactNumber(minor: number, factor: number): string {
   }).format(minor / factor);
 }
 
-/** 30-Tage-Umsatz als Säulenchart: eine Serie, Hover-Tooltip, Tabellenansicht. */
+/**
+ * 30-Tage-Umsatz als Säulenchart: eine Serie, Tooltip (Maus + Touch),
+ * Tabellenansicht. Rendert in echten Containerpixeln (ResizeObserver) —
+ * ein skaliertes viewBox würde Schrift und Linien auf Mobile schrumpfen.
+ */
 export default function RevenueChart({ data, currency }: Props) {
   const [hover, setHover] = useState<number | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(640);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const cw = entries[0]?.contentRect.width;
+      if (cw) setW(Math.max(260, Math.round(cw)));
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const minorFactor = currencyMinorFactor(currency);
-  const innerW = W - PAD.left - PAD.right;
+  const innerW = w - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
   const n = Math.max(data.length, 1);
   const slotW = innerW / n;
@@ -70,14 +86,17 @@ export default function RevenueChart({ data, currency }: Props) {
   };
 
   const hovered = hover != null ? data[hover] : null;
+  const hoverCenterPct =
+    hover != null ? ((PAD.left + (hover + 0.5) * slotW) / w) * 100 : 0;
 
   return (
-    <div className="relative" onMouseLeave={() => setHover(null)}>
+    <div className="relative" ref={containerRef} onMouseLeave={() => setHover(null)}>
       {hovered && (
         <div
           className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border-soft bg-page px-3 py-1.5 text-xs shadow-lg"
           style={{
-            left: `${((PAD.left + (hover! + 0.5) * slotW) / W) * 100}%`,
+            // An den Rändern nicht aus dem Container ragen
+            left: `clamp(60px, ${hoverCenterPct}%, calc(100% - 60px))`,
           }}
         >
           <span className="text-muted">{formatDayShort(hovered.day)}</span>{" "}
@@ -87,8 +106,10 @@ export default function RevenueChart({ data, currency }: Props) {
         </div>
       )}
       <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="block w-full"
+        width={w}
+        height={H}
+        viewBox={`0 0 ${w} ${H}`}
+        className="block max-w-full"
         role="img"
         aria-label="Umsatz der letzten 30 Tage"
       >
@@ -97,7 +118,7 @@ export default function RevenueChart({ data, currency }: Props) {
           <g key={t}>
             <line
               x1={PAD.left}
-              x2={W - PAD.right}
+              x2={w - PAD.right}
               y1={y(t)}
               y2={y(t)}
               stroke="var(--color-grid)"
@@ -118,7 +139,7 @@ export default function RevenueChart({ data, currency }: Props) {
         {/* Basislinie */}
         <line
           x1={PAD.left}
-          x2={W - PAD.right}
+          x2={w - PAD.right}
           y1={yBase}
           y2={yBase}
           stroke="var(--color-baseline)"
@@ -152,7 +173,7 @@ export default function RevenueChart({ data, currency }: Props) {
           (n - 1 - i) % 7 === 0 ? (
             <text
               key={`x-${d.day}`}
-              x={i === n - 1 ? W - PAD.right : PAD.left + (i + 0.5) * slotW}
+              x={i === n - 1 ? w - PAD.right : PAD.left + (i + 0.5) * slotW}
               y={H - 6}
               textAnchor={i === n - 1 ? "end" : "middle"}
               fontSize={10}
@@ -163,7 +184,7 @@ export default function RevenueChart({ data, currency }: Props) {
             </text>
           ) : null
         )}
-        {/* Hover-Ziele: ganze Spalte, größer als der Balken */}
+        {/* Hover-/Touch-Ziele: ganze Spalte, größer als der Balken */}
         {data.map((d, i) => (
           <rect
             key={`h-${d.day}`}
@@ -172,7 +193,8 @@ export default function RevenueChart({ data, currency }: Props) {
             width={slotW}
             height={innerH}
             fill="transparent"
-            onMouseEnter={() => setHover(i)}
+            onPointerEnter={() => setHover(i)}
+            onPointerDown={() => setHover(i)}
           />
         ))}
         {empty && (
@@ -189,7 +211,7 @@ export default function RevenueChart({ data, currency }: Props) {
       </svg>
       {/* Tabellenansicht (Barrierefreiheit) */}
       <details className="mt-2">
-        <summary className="cursor-pointer text-xs text-muted hover:text-ink-2">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs text-muted hover:text-ink-2">
           Als Tabelle anzeigen
         </summary>
         <table className="mt-2 w-full text-xs" style={{ fontVariantNumeric: "tabular-nums" }}>

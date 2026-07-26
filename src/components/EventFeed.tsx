@@ -30,11 +30,16 @@ export default function EventFeed({ rows }: { rows: EventFeedRow[] }) {
           )}
           <div className="min-w-0 flex-1">
             <p className="text-sm text-ink">{row.title}</p>
-            {row.detail && <p className="mt-0.5 text-xs text-ink-2">{row.detail}</p>}
+            {row.detail && (
+              <p className="mt-0.5 break-words text-xs text-ink-2">{row.detail}</p>
+            )}
           </div>
-          <p className="shrink-0 text-xs text-muted">
-            {row.projectName ? `${row.projectName} · ` : ""}
-            {formatRelative(row.created)}
+          {/* Projektname ellipsiert, Zeit bleibt immer sichtbar */}
+          <p className="flex min-w-0 max-w-[45%] items-baseline justify-end gap-1 text-right text-xs text-muted">
+            {row.projectName && (
+              <span className="truncate">{row.projectName} ·</span>
+            )}
+            <span className="whitespace-nowrap">{formatRelative(row.created)}</span>
           </p>
         </li>
       ))}

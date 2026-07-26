@@ -56,7 +56,9 @@ export default async function ProjectDetailPage({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <ProjectIcon icon={project.icon} name={project.name} size={40} />
-          <h1 className="text-2xl font-semibold text-ink">{project.name}</h1>
+          <h1 className="min-w-0 break-words text-2xl font-semibold text-ink">
+            {project.name}
+          </h1>
           {project.stripe_account_label && (
             <span className="text-muted">{project.stripe_account_label}</span>
           )}
@@ -91,7 +93,7 @@ export default async function ProjectDetailPage({
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
             <StatTile
               label="MRR"
               value={metrics.mrr != null ? `≈ ${formatMoney(metrics.mrr, metrics.currency)}` : "—"}

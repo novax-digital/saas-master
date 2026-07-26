@@ -171,7 +171,7 @@ export default function ProjectForm({ projectId, initialName, initialIcon }: Pro
 
         <div>
           <span className="label">Icon (optional)</span>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <ProjectIcon icon={iconPreview} name={name || "?"} size={40} />
             <label className="btn btn-ghost cursor-pointer">
               Bild wählen

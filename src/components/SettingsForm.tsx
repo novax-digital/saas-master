@@ -197,15 +197,15 @@ export default function SettingsForm({ initial, notifyLabels }: Props) {
 
       <section className="card">
         <h2 className="text-lg font-medium">Benachrichtigungen</h2>
-        <div className="mt-4 space-y-2">
+        <div className="mt-2">
           {Object.entries(notifyLabels).map(([key, label]) => (
             <label
               key={key}
-              className="flex cursor-pointer items-center gap-3 text-sm text-ink-2"
+              className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-ink-2"
             >
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-accent"
+                className="h-5 w-5 accent-accent"
                 checked={notify[key] ?? true}
                 onChange={(e) =>
                   setNotify((prev) => ({ ...prev, [key]: e.target.checked }))

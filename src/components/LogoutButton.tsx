@@ -25,8 +25,14 @@ export default function LogoutButton() {
   }
 
   return (
-    <button type="button" className="btn btn-ghost" onClick={logout} disabled={busy}>
-      {failed ? "Fehler — erneut versuchen" : "Abmelden"}
+    <button
+      type="button"
+      className="btn btn-ghost whitespace-nowrap px-3 sm:px-4"
+      onClick={logout}
+      disabled={busy}
+      title={failed ? "Abmelden fehlgeschlagen — erneut versuchen" : undefined}
+    >
+      {failed ? "Erneut versuchen" : "Abmelden"}
     </button>
   );
 }
