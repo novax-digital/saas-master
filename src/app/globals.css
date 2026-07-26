@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+/* Dunkles Dashboard-Theme — Werte aus der validierten Referenzpalette (dataviz) */
+@theme {
+  --color-page: #0d0d0d;
+  --color-surface: #1a1a19;
+  --color-ink: #ffffff;
+  --color-ink-2: #c3c2b7;
+  --color-muted: #898781;
+  --color-grid: #2c2c2a;
+  --color-baseline: #383835;
+  --color-accent: #3987e5;
+  --color-accent-strong: #2a78d6;
+  --color-good: #0ca30c;
+  --color-warning: #fab219;
+  --color-critical: #d03b3b;
+  --color-border-soft: rgba(255, 255, 255, 0.1);
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-border-soft bg-surface p-5;
+  }
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-accent text-white hover:bg-accent-strong;
+  }
+  .btn-ghost {
+    @apply border border-border-soft text-ink-2 hover:bg-white/5;
+  }
+  .btn-danger {
+    @apply border border-critical/40 text-critical hover:bg-critical/10;
+  }
+  .input {
+    @apply w-full rounded-lg border border-border-soft bg-page px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium uppercase tracking-wide text-ink-2;
+  }
+}

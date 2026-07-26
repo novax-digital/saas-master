@@ -1,0 +1,204 @@
+"use client";
+
+import { useState } from "react";
+import { formatMoney, formatDayShort } from "@/lib/format";
+
+export interface RevenuePoint {
+  /** YYYY-MM-DD */
+  day: string;
+  /** Minor Units (Cent) */
+  amount: number;
+}
+
+interface Props {
+  data: RevenuePoint[]; // aufsteigend sortiert, lückenlos (fehlende Tage = 0)
+  currency: string;
+}
+
+const W = 640;
+const H = 200;
+const PAD = { top: 14, right: 8, bottom: 22, left: 46 };
+
+function niceCeil(v: number): number {
+  if (v <= 0) return 1;
+  const exp = Math.floor(Math.log10(v));
+  const base = Math.pow(10, exp);
+  for (const f of [1, 2, 2.5, 5, 10]) {
+    if (v <= f * base) return f * base;
+  }
+  return 10 * base;
+}
+
+function compactNumber(minor: number): string {
+  return new Intl.NumberFormat("de-DE", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(minor / 100);
+}
+
+/** 30-Tage-Umsatz als Säulenchart: eine Serie, Hover-Tooltip, Tabellenansicht. */
+export default function RevenueChart({ data, currency }: Props) {
+  const [hover, setHover] = useState<number | null>(null);
+
+  const innerW = W - PAD.left - PAD.right;
+  const innerH = H - PAD.top - PAD.bottom;
+  const n = Math.max(data.length, 1);
+  const slotW = innerW / n;
+  const barW = Math.min(24, Math.max(2, slotW - 2)); // ≤24px dick, 2px Lücke
+  const maxAmount = Math.max(...data.map((d) => d.amount), 0);
+  const niceMax = niceCeil(maxAmount);
+  const y = (v: number) => PAD.top + innerH * (1 - v / niceMax);
+  const yBase = PAD.top + innerH;
+  const ticks = [niceMax / 2, niceMax];
+  const empty = maxAmount === 0;
+
+  const barPath = (i: number, amount: number): string => {
+    const x = PAD.left + i * slotW + (slotW - barW) / 2;
+    const top = y(amount);
+    const r = Math.min(4, barW / 2, (yBase - top) / 2);
+    // 4px gerundetes Datenende oben, eckig an der Basislinie
+    return [
+      `M ${x} ${yBase}`,
+      `L ${x} ${top + r}`,
+      `Q ${x} ${top} ${x + r} ${top}`,
+      `L ${x + barW - r} ${top}`,
+      `Q ${x + barW} ${top} ${x + barW} ${top + r}`,
+      `L ${x + barW} ${yBase}`,
+      "Z",
+    ].join(" ");
+  };
+
+  const hovered = hover != null ? data[hover] : null;
+
+  return (
+    <div className="relative" onMouseLeave={() => setHover(null)}>
+      {hovered && (
+        <div
+          className="pointer-events-none absolute -top-1 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border-soft bg-page px-3 py-1.5 text-xs shadow-lg"
+          style={{
+            left: `${((PAD.left + (hover! + 0.5) * slotW) / W) * 100}%`,
+          }}
+        >
+          <span className="text-muted">{formatDayShort(hovered.day)}</span>{" "}
+          <span className="font-medium text-ink">
+            {formatMoney(hovered.amount, currency)}
+          </span>
+        </div>
+      )}
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="block w-full"
+        role="img"
+        aria-label="Umsatz der letzten 30 Tage"
+      >
+        {/* Gridlines: hairline, solid, zurückhaltend */}
+        {ticks.map((t) => (
+          <g key={t}>
+            <line
+              x1={PAD.left}
+              x2={W - PAD.right}
+              y1={y(t)}
+              y2={y(t)}
+              stroke="var(--color-grid)"
+              strokeWidth={1}
+            />
+            <text
+              x={PAD.left - 8}
+              y={y(t) + 3}
+              textAnchor="end"
+              fontSize={10}
+              fill="var(--color-muted)"
+              style={{ fontVariantNumeric: "tabular-nums" }}
+            >
+              {compactNumber(t)}
+            </text>
+          </g>
+        ))}
+        {/* Basislinie */}
+        <line
+          x1={PAD.left}
+          x2={W - PAD.right}
+          y1={yBase}
+          y2={yBase}
+          stroke="var(--color-baseline)"
+          strokeWidth={1}
+        />
+        {/* Balken */}
+        {data.map((d, i) =>
+          d.amount > 0 ? (
+            <path
+              key={d.day}
+              d={barPath(i, d.amount)}
+              fill={
+                hover === i ? "var(--color-accent-strong)" : "var(--color-accent)"
+              }
+            />
+          ) : null
+        )}
+        {/* X-Beschriftung: sparsam */}
+        {data.map((d, i) =>
+          i % 7 === 0 || i === n - 1 ? (
+            <text
+              key={`x-${d.day}`}
+              x={PAD.left + (i + 0.5) * slotW}
+              y={H - 6}
+              textAnchor="middle"
+              fontSize={10}
+              fill="var(--color-muted)"
+              style={{ fontVariantNumeric: "tabular-nums" }}
+            >
+              {formatDayShort(d.day)}
+            </text>
+          ) : null
+        )}
+        {/* Hover-Ziele: ganze Spalte, größer als der Balken */}
+        {data.map((d, i) => (
+          <rect
+            key={`h-${d.day}`}
+            x={PAD.left + i * slotW}
+            y={PAD.top}
+            width={slotW}
+            height={innerH}
+            fill="transparent"
+            onMouseEnter={() => setHover(i)}
+          />
+        ))}
+        {empty && (
+          <text
+            x={PAD.left + innerW / 2}
+            y={PAD.top + innerH / 2}
+            textAnchor="middle"
+            fontSize={12}
+            fill="var(--color-muted)"
+          >
+            Noch keine Umsätze in den letzten 30 Tagen
+          </text>
+        )}
+      </svg>
+      {/* Tabellenansicht (Barrierefreiheit) */}
+      <details className="mt-2">
+        <summary className="cursor-pointer text-xs text-muted hover:text-ink-2">
+          Als Tabelle anzeigen
+        </summary>
+        <table className="mt-2 w-full text-xs" style={{ fontVariantNumeric: "tabular-nums" }}>
+          <thead>
+            <tr className="text-left text-muted">
+              <th className="py-1 font-medium">Tag</th>
+              <th className="py-1 text-right font-medium">Umsatz</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data
+              .filter((d) => d.amount > 0)
+              .map((d) => (
+                <tr key={d.day} className="border-t border-border-soft text-ink-2">
+                  <td className="py-1">{formatDayShort(d.day)}</td>
+                  <td className="py-1 text-right">{formatMoney(d.amount, currency)}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </details>
+    </div>
+  );
+}
