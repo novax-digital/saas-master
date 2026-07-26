@@ -8,6 +8,7 @@ import StatTile from "@/components/StatTile";
 import EventFeed, { type EventFeedRow } from "@/components/EventFeed";
 import SyncButton from "@/components/SyncButton";
 import RevenueChart, { type RevenuePoint } from "@/components/RevenueChart";
+import ProjectIcon from "@/components/ProjectIcon";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export default async function ProjectDetailPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
+          <ProjectIcon icon={project.icon} name={project.name} size={40} />
           <h1 className="text-2xl font-semibold text-ink">{project.name}</h1>
           {project.stripe_account_label && (
             <span className="text-muted">{project.stripe_account_label}</span>

@@ -1,4 +1,5 @@
 import { formatRelative } from "@/lib/format";
+import ProjectIcon from "./ProjectIcon";
 
 export interface EventFeedRow {
   id: string;
@@ -6,6 +7,8 @@ export interface EventFeedRow {
   detail: string | null;
   created: number;
   projectName?: string;
+  /** Projekt-Icon (data-URL) — nur im projektübergreifenden Feed gesetzt. */
+  projectIcon?: string | null;
 }
 
 export default function EventFeed({ rows }: { rows: EventFeedRow[] }) {
@@ -16,8 +19,16 @@ export default function EventFeed({ rows }: { rows: EventFeedRow[] }) {
   return (
     <ul className="divide-y divide-border-soft">
       {rows.map((row) => (
-        <li key={row.id} className="flex items-baseline justify-between gap-4 py-2.5">
-          <div className="min-w-0">
+        <li key={row.id} className="flex items-start justify-between gap-4 py-2.5">
+          {row.projectName != null && (
+            <ProjectIcon
+              icon={row.projectIcon ?? null}
+              name={row.projectName}
+              size={20}
+              className="mt-0.5"
+            />
+          )}
+          <div className="min-w-0 flex-1">
             <p className="text-sm text-ink">{row.title}</p>
             {row.detail && <p className="mt-0.5 text-xs text-ink-2">{row.detail}</p>}
           </div>

@@ -70,13 +70,14 @@ export default async function DashboardPage() {
     }
   }
 
-  const nameById = new Map(projects.map((p) => [p.id, p.name]));
+  const projectById = new Map(projects.map((p) => [p.id, p]));
   const eventRows: EventFeedRow[] = (await listEvents({ limit: 30 })).map((e) => ({
     id: e.id,
     title: e.title,
     detail: e.detail,
     created: e.created,
-    projectName: nameById.get(e.project_id),
+    projectName: projectById.get(e.project_id)?.name,
+    projectIcon: projectById.get(e.project_id)?.icon ?? null,
   }));
 
   return (
@@ -107,6 +108,7 @@ export default async function DashboardPage() {
             key={project.id}
             id={project.id}
             name={project.name}
+            icon={project.icon}
             accountLabel={project.stripe_account_label}
             livemode={project.livemode}
             lastError={project.last_error}

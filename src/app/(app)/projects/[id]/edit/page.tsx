@@ -20,7 +20,11 @@ export default async function EditProjectPage({
       <h1 className="text-xl font-semibold text-ink">Projekt bearbeiten</h1>
 
       <div className="card">
-        <ProjectForm projectId={project.id} initialName={project.name} />
+        <ProjectForm
+          projectId={project.id}
+          initialName={project.name}
+          initialIcon={project.icon}
+        />
       </div>
     </div>
   );

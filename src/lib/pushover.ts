@@ -10,6 +10,10 @@ export interface PushOptions {
   priority?: number;
   url?: string;
   urlTitle?: string;
+  /** Bild-Anhang (z. B. Projekt-Icon) als Base64 ohne data:-Präfix. */
+  attachmentB64?: string;
+  /** MIME-Typ des Anhangs, z. B. "image/png". */
+  attachmentType?: string;
 }
 
 export interface PushResult {
@@ -62,6 +66,10 @@ export async function sendPush(
   }
   if (opts.url) body.set("url", opts.url);
   if (opts.urlTitle) body.set("url_title", opts.urlTitle);
+  if (opts.attachmentB64 && opts.attachmentType) {
+    body.set("attachment_base64", opts.attachmentB64);
+    body.set("attachment_type", opts.attachmentType);
+  }
 
   try {
     const res = await fetch(PUSHOVER_URL, {

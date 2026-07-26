@@ -143,10 +143,17 @@ export async function syncProjectEvents(project: ProjectSecretRow): Promise<numb
   await markDone(muted.map((m) => m.id));
   const toNotify = pending.filter((p) => settings.notify[TYPE_TO_NOTIFY[p.type] ?? "payment"]);
 
+  // Projekt-Icon als Bild-Anhang der Push-Nachricht (falls hochgeladen)
+  const iconPrefix = "data:image/png;base64,";
+  const attachment = project.icon?.startsWith(iconPrefix)
+    ? { attachmentB64: project.icon.slice(iconPrefix.length), attachmentType: "image/png" }
+    : {};
+
   if (toNotify.length > PUSH_BATCH_THRESHOLD) {
     const res = await sendPush({
       title: `📊 ${project.name}`,
       message: `${toNotify.length} neue Stripe-Ereignisse seit dem letzten Abgleich.`,
+      ...attachment,
     });
     if (res.ok || res.skipped) await markDone(toNotify.map((t) => t.id));
   } else {
@@ -155,6 +162,7 @@ export async function syncProjectEvents(project: ProjectSecretRow): Promise<numb
         title: `${p.title} – ${project.name}`,
         message: p.detail || p.title,
         priority: TYPE_TO_NOTIFY[p.type] === "failed_payment" ? 1 : 0,
+        ...attachment,
       });
       // skipped = Pushover nicht konfiguriert -> nicht endlos wiederholen
       if (res.ok || res.skipped) await markDone([p.id]);

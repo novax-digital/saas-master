@@ -4,6 +4,7 @@ import { db, getProject } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
 import { validateStripeKey } from "@/lib/stripe";
 import { syncProject, sanitizeStripeError } from "@/lib/sync";
+import { validateIconDataUrl } from "@/lib/icon";
 
 export const maxDuration = 120;
 
@@ -26,11 +27,23 @@ export async function PATCH(
     return NextResponse.json({ error: "Projekt nicht gefunden" }, { status: 404 });
   }
 
-  let body: { name?: unknown; stripeKey?: unknown };
+  let body: { name?: unknown; stripeKey?: unknown; iconDataUrl?: unknown };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: "Ungültiger Request-Body" }, { status: 400 });
+  }
+
+  // iconDataUrl: undefined = unverändert, null/"" = entfernen, String = neues Icon
+  let iconUpdate: { value: string | null } | null = null;
+  if ("iconDataUrl" in body) {
+    if (body.iconDataUrl == null || body.iconDataUrl === "") {
+      iconUpdate = { value: null };
+    } else if (typeof body.iconDataUrl === "string") {
+      const iconError = validateIconDataUrl(body.iconDataUrl);
+      if (iconError) return NextResponse.json({ error: iconError }, { status: 400 });
+      iconUpdate = { value: body.iconDataUrl };
+    }
   }
 
   let name: string | undefined;
@@ -65,6 +78,9 @@ export async function PATCH(
   await sql.begin(async (tx) => {
     if (name != null) {
       await tx`UPDATE projects SET name = ${name} WHERE id = ${id}`;
+    }
+    if (iconUpdate) {
+      await tx`UPDATE projects SET icon = ${iconUpdate.value} WHERE id = ${id}`;
     }
     if (keyUpdate) {
       // Konto-Reset: der nächste Sync macht einen sauberen Erstimport ohne Push-Flut.

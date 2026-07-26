@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { formatMoney, formatRelative } from "@/lib/format";
+import ProjectIcon from "./ProjectIcon";
 
 export interface ProjectCardProps {
   id: number;
   name: string;
+  icon: string | null;
   accountLabel: string | null;
   livemode: number;
   lastError: string | null;
@@ -18,6 +20,7 @@ export interface ProjectCardProps {
 export default function ProjectCard({
   id,
   name,
+  icon,
   accountLabel,
   livemode,
   lastError,
@@ -30,6 +33,7 @@ export default function ProjectCard({
   return (
     <Link href={`/projects/${id}`} className="card block transition hover:border-white/20">
       <div className="flex flex-wrap items-center gap-2">
+        <ProjectIcon icon={icon} name={name} size={28} />
         <span className="font-medium text-ink">{name}</span>
         {accountLabel && <span className="text-xs text-muted">{accountLabel}</span>}
         {livemode === 0 && (

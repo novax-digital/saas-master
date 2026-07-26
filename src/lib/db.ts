@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS push_log (
 );
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS sync_lock_until INTEGER;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS notified INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS icon TEXT;
 `;
 
 function ensureSchema(): Promise<void> {
@@ -122,6 +123,8 @@ export interface UserRow {
 export interface ProjectRow {
   id: number;
   name: string;
+  /** Projekt-Icon als data:image/png-URL (128 px), null = keines. */
+  icon: string | null;
   stripe_account_label: string | null;
   livemode: number;
   created_at: number;
@@ -194,6 +197,7 @@ export async function createUser(email: string, passwordHash: string): Promise<v
 const PROJECT_COLS = [
   "id",
   "name",
+  "icon",
   "stripe_account_label",
   "livemode",
   "created_at",
