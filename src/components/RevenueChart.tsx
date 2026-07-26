@@ -124,6 +124,16 @@ export default function RevenueChart({ data, currency }: Props) {
           stroke="var(--color-baseline)"
           strokeWidth={1}
         />
+        {/* Hover-Markierung der Spalte (verankert den Tooltip visuell) */}
+        {hover != null && (
+          <rect
+            x={PAD.left + hover * slotW}
+            y={PAD.top}
+            width={slotW}
+            height={innerH}
+            fill="rgba(255,255,255,0.05)"
+          />
+        )}
         {/* Balken */}
         {data.map((d, i) =>
           d.amount > 0 ? (
@@ -136,14 +146,15 @@ export default function RevenueChart({ data, currency }: Props) {
             />
           ) : null
         )}
-        {/* X-Beschriftung: sparsam */}
+        {/* X-Beschriftung: sparsam, vom heutigen Tag aus rückwärts alle 7 Tage —
+            so kollidiert das letzte Label nie mit einem Nachbarn */}
         {data.map((d, i) =>
-          i % 7 === 0 || i === n - 1 ? (
+          (n - 1 - i) % 7 === 0 ? (
             <text
               key={`x-${d.day}`}
-              x={PAD.left + (i + 0.5) * slotW}
+              x={i === n - 1 ? W - PAD.right : PAD.left + (i + 0.5) * slotW}
               y={H - 6}
-              textAnchor="middle"
+              textAnchor={i === n - 1 ? "end" : "middle"}
               fontSize={10}
               fill="var(--color-muted)"
               style={{ fontVariantNumeric: "tabular-nums" }}
