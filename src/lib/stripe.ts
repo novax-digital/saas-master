@@ -76,7 +76,6 @@ function customerLabel(obj: {
   customer_email?: string | null;
   email?: string | null;
   name?: string | null;
-  description?: string | null;
 }): string {
   return (
     obj.billing_details?.email ||
@@ -85,7 +84,6 @@ function customerLabel(obj: {
     obj.receipt_email ||
     obj.email ||
     obj.name ||
-    obj.description ||
     ""
   );
 }
@@ -98,12 +96,14 @@ export function describeEvent(ev: Stripe.Event): DescribedEvent | null {
       const c = ev.data.object as Stripe.Charge;
       // Auth-only-Charges (separate capture) zählen erst beim charge.captured-Event
       if (ev.type === "charge.succeeded" && c.captured === false) return null;
-      const who = customerLabel(c);
       return {
         notifyKey: "payment",
         emoji: "💰",
         title: "Neue Zahlung",
-        detail: [formatMoney(c.amount, c.currency), who].filter(Boolean).join(" · "),
+        // Betrag · Stripe-Beschreibung (Produkt) · Kunde
+        detail: [formatMoney(c.amount, c.currency), c.description, customerLabel(c)]
+          .filter(Boolean)
+          .join(" · "),
         amount: c.amount,
         currency: c.currency,
       };
@@ -121,7 +121,7 @@ export function describeEvent(ev: Stripe.Event): DescribedEvent | null {
         notifyKey: "refund",
         emoji: "↩️",
         title: "Rückerstattung",
-        detail: [formatMoney(delta, c.currency), customerLabel(c)]
+        detail: [formatMoney(delta, c.currency), c.description, customerLabel(c)]
           .filter(Boolean)
           .join(" · "),
         amount: delta,
@@ -183,7 +183,11 @@ export function describeEvent(ev: Stripe.Event): DescribedEvent | null {
         notifyKey: "failed_payment",
         emoji: "⚠️",
         title: "Zahlung fehlgeschlagen",
-        detail: [formatMoney(inv.amount_due, inv.currency), inv.customer_email]
+        detail: [
+          formatMoney(inv.amount_due, inv.currency),
+          inv.description,
+          inv.customer_email,
+        ]
           .filter(Boolean)
           .join(" · "),
         amount: inv.amount_due,
